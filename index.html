@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="ja"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1f4e9c">
+<meta name="description" content="返済額・月々の支払額から借りられる額・審査金利と返済比率からの借入上限を出し、A4のPDFにできる住宅ローン計算アプリ">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png" sizes="32x32">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="ローン計算">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>html{-webkit-text-size-adjust:100%}body{padding-bottom:env(safe-area-inset-bottom,0px)}[hidden]{display:none!important}</style>
+</head><body>
+<title>住宅ローン計算</title>
+<style>
+/* 商談の場でお客様と一緒に見る住宅ローン計算。白地・黒文字・グレー罫線、元金は紺、利息は淡い青、控除は緑 */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121417);--ink:light-dark(#151515,#ecebe7);--mute:light-dark(#5c5c5c,#a5a5a1);--rule:light-dark(#d8d8d8,#30343a);--soft:light-dark(#f5f5f3,#1b1e22);--loan:light-dark(#1f4e9c,#7ea6ea);--intr:light-dark(#a9bde0,#40598a);--ded:light-dark(#2b7849,#62c08a);--warn:light-dark(#a3271f,#f08a80)}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:15px/1.6 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;overflow-x:clip;margin:0}
+.band{padding-block:clamp(20px,3vw,40px);padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.bt{border-top:1px solid var(--rule)}
+.in{max-width:1240px;margin:0 auto}
+.top{border-bottom:1px solid var(--rule);padding-bottom:0}
+.cust{font-size:17px;font-weight:700;margin:0 0 2px}
+.cust small{font-weight:400;color:var(--mute);font-size:13px;margin-left:10px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;letter-spacing:-.01em;margin:0 0 8px;font-weight:700}
+.lead{margin:0 0 18px;color:var(--mute);max-width:46em}
+h2{font-size:17px;margin:0 0 10px;font-weight:700;line-height:1.4}
+h3{font-size:14px;margin:18px 0 6px;font-weight:700}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tab{font:inherit;font-weight:700;border:1px solid var(--rule);border-bottom:none;background:var(--soft);color:var(--mute);padding:10px 16px;border-radius:6px 6px 0 0;cursor:pointer;min-height:44px}
+.tab[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:inset 0 3px 0 var(--loan);position:relative;top:1px}
+.grid{display:grid;gap:28px}
+@media(min-width:760px){.grid{grid-template-columns:minmax(0,310px) minmax(0,1fr)}.out{position:sticky;top:12px;align-self:start}}
+@media(min-width:1100px){.grid{grid-template-columns:minmax(0,350px) minmax(0,1fr)}}
+.sec{border-top:1px solid var(--rule);padding-top:10px;margin-bottom:14px}
+.sec:first-child{border-top:none;padding-top:0}
+.sec h3{margin-top:0}
+.f{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;padding:4px 0;font-size:14px}
+.f.wide{grid-template-columns:auto minmax(0,1fr)}
+.iv{display:flex;align-items:center;gap:5px}
+.iv i{font-style:normal;color:var(--mute);font-size:13px;width:2.6em}
+.iv input[type=text]{flex:1}
+input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--rule);border-radius:5px;padding:6px 8px;min-height:38px}
+input[type=number]{width:6.4em;text-align:right;font-variant-numeric:tabular-nums}
+input[type=text]{width:100%}
+input:focus,select:focus{outline:2px solid var(--loan);outline-offset:1px}
+input[type=checkbox]{width:20px;height:20px;min-height:0;accent-color:var(--loan)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));border-top:2px solid var(--ink);border-bottom:1px solid var(--rule);margin-bottom:18px}
+.k{padding:10px 12px 10px 0}
+.k span{display:block;font-size:13px;color:var(--mute)}
+.k b{font-size:22px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.k.big b{font-size:clamp(30px,4vw,40px);line-height:1.15}
+.k em{font-style:normal;font-size:13px;color:var(--mute);display:block}
+.blk{margin-bottom:22px}
+.bh{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:4px 16px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-bottom:6px}
+.legend i{display:inline-block;width:11px;height:11px;margin-right:5px;vertical-align:-1px}
+.fig{position:relative;min-height:300px}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:12px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+svg text.hi{fill:var(--ink);font-weight:700}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--mute);font-size:13px}
+th:first-child,td:first-child{text-align:left;white-space:normal}
+tr.tot td{font-weight:700;border-top:2px solid var(--ink)}
+tr.cur td{background:var(--soft);font-weight:700}
+td.sub{padding-left:22px;color:var(--mute)}
+.ok{color:var(--ded);font-weight:700}
+.ng{color:var(--warn);font-weight:700}
+.two{display:grid;gap:28px}
+@media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.orow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:3px 0}
+.x{font:inherit;border:none;background:none;color:var(--mute);cursor:pointer;width:36px;height:36px;border-radius:5px}
+.x:hover{background:var(--soft);color:var(--warn)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+.btn{font:inherit;font-size:14px;font-weight:500;border:1px solid var(--rule);background:var(--bg);color:var(--ink);padding:8px 14px;border-radius:5px;cursor:pointer;min-height:40px}
+.btn:hover{background:var(--soft)}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.msg{font-size:13px;color:var(--ded)}
+.warn{color:var(--warn);font-size:14px;margin:6px 0}
+.note{font-size:13px;color:var(--mute);margin:6px 0}
+.empty{color:var(--mute);border:1px dashed var(--rule);border-radius:8px;padding:24px;text-align:center}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:0 16px;margin:4px 0 8px}
+.facts div{padding:8px 0;border-bottom:1px solid var(--rule)}
+.facts span{display:block;font-size:13px;color:var(--mute)}
+.facts b{font-size:18px;white-space:nowrap}
+details{border-top:1px solid var(--rule);padding-top:10px}
+summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px}
+.notes{columns:2 22em;column-gap:32px;font-size:13px;color:var(--mute);margin-top:18px}
+.notes p{margin:0 0 8px;break-inside:avoid}
+.pdfbox{border:1px solid var(--rule);border-radius:6px;padding:16px;margin-bottom:18px;background:var(--soft)}
+.pdfbox .row{margin:6px 0}
+.rep{position:fixed;left:-12000px;top:0;color-scheme:light;--bg:#fff;--ink:#151515;--mute:#5c5c5c;--rule:#d8d8d8;--soft:#f5f5f3;--loan:#1f4e9c;--intr:#a9bde0;--ded:#2b7849;--warn:#a3271f;background:#fff;color:#151515;font:11px/1.5 "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif}
+.rep .pg{width:794px;height:1123px;padding:44px 46px 40px;position:relative;background:#fff;overflow:hidden}
+.rep h1{font-size:24px;margin:0;letter-spacing:0}
+.rep h2{font-size:14px;margin:14px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #151515}
+.rep .hd{display:flex;justify-content:space-between;align-items:flex-end;border-bottom:3px solid #151515;padding-bottom:10px;margin-bottom:12px}
+.rep .hd .r{text-align:right;font-size:11px;color:#444}
+.rep .cu{font-size:17px;font-weight:700;margin-bottom:4px}
+.rep table{font-size:11px}
+.rep th,.rep td{padding:4px 6px}
+.rep .kpis{margin-bottom:10px}
+.rep .k span,.rep .k em{font-size:11px}
+.rep .k b{font-size:19px}
+.rep .k.big b{font-size:26px}
+.rep .two{grid-template-columns:1fr 1fr;gap:18px}
+.rep .facts b{font-size:15px}
+.rep .facts span,.rep .note{font-size:11px}
+.rep .lg{font-size:10px;color:#555;margin:0 0 2px}
+.rep .lg i{display:inline-block;width:9px;height:9px;margin:0 3px 0 8px;vertical-align:-1px}
+.rep .nt{font-size:9.5px;color:#444;columns:2;column-gap:20px}
+.rep .nt p{margin:0 0 5px;break-inside:avoid}
+.rep .pg2 th,.rep .pg2 td{padding:1px 6px;line-height:1.4;font-size:10px}
+.rep .cond td:nth-child(odd){text-align:left;color:#555;white-space:normal}
+.rep .ft{position:absolute;left:46px;right:46px;bottom:18px;font-size:9px;color:#666;display:flex;justify-content:space-between;border-top:1px solid #dcdcdc;padding-top:5px}
+.mbar{display:none}
+@media(max-width:759px){.mbar{display:flex;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);color:var(--bg);font-size:14px;gap:10px;justify-content:space-between;padding:8px max(4vw,16px)}.mbar b{font-size:16px}body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--ink);z-index:6}.tab{padding:10px 12px;font-size:14px}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}}
+</style>
+
+<header class="band top"><div class="in">
+  <p class="cust" id="custh"></p>
+  <h1 id="ttl">住宅ローン計算</h1>
+  <p class="lead">返済額を出す・月々の支払額から借りられる額を出す・年収と審査金利から借入上限を出す、の3つをタブで切り替えて使えます。</p>
+  <p class="note" id="inst" hidden></p>
+  <div class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" type="button" data-t="loan">返済額</button>
+    <button class="tab" role="tab" type="button" data-t="rev">支払額から借入額</button>
+    <button class="tab" role="tab" type="button" data-t="scr">審査金利・返済比率</button>
+  </div>
+</div></header>
+<div class="mbar" id="mbar"></div>
+
+<main class="band"><div class="in grid">
+  <aside id="inputs"></aside>
+  <section class="out">
+    <div id="o-loan">
+      <div class="kpis" id="kpis"></div>
+      <div class="blk">
+        <div class="bh"><h2>年ごとの返済</h2>
+          <div class="legend"><span><i style="background:var(--loan)"></i>元金</span><span><i style="background:var(--intr)"></i>利息</span><span><i style="background:var(--ded)"></i>ローン控除</span></div>
+        </div>
+        <div class="fig" id="fig1"></div>
+      </div>
+    </div>
+    <div id="o-rev" hidden></div>
+    <div id="o-scr" hidden></div>
+  </section>
+</div></main>
+
+<div id="xLoan">
+<section class="band bt"><div class="in two">
+  <div>
+    <h2 id="sh">金利が上がったら</h2>
+    <div class="scroll"><table id="st"></table></div>
+  </div>
+  <div>
+    <h2>年齢と完済</h2>
+    <div class="facts" id="age"></div>
+    <div id="agew"></div>
+  </div>
+</div></section>
+<section class="band bt" style="padding-bottom:0"><div class="in">
+  <details><summary>年ごとの返済表</summary><div class="scroll"><table id="yt"></table></div></details>
+</div></section>
+</div>
+
+<section class="band"><div class="in">
+  <div class="pdfbox">
+    <h2>お客様に渡すPDF</h2>
+    <div class="row"><label class="f wide" style="flex:1 1 22em"><span>担当</span><input type="text" id="c-staff"></label></div>
+    <div class="row"><button class="btn pri" id="pdf" type="button">今のタブの試算をPDFにする（A4）</button><span class="msg" id="pmsg" role="status"></span></div>
+    <div class="row" id="pact" hidden></div>
+    <p class="note">お客様名・日付・担当を入れて、いま開いているタブの結果をまとめます。「返済額」は2枚（試算と年ごとの返済表）、ほかのタブは1枚です。</p>
+  </div>
+  <div class="row">
+    <button class="btn" id="copy" type="button">結果をテキストでコピー</button>
+    <button class="btn" id="reset" type="button">初期値に戻す</button>
+    <span class="msg" id="msg"></span>
+  </div>
+  <div class="notes">
+    <p><b>サンプル値について。</b>初期値はすべて例です。お客様ごとに入れ直してください。入力内容はこの端末のブラウザにだけ保存されます。金利・期間は3つのタブで共通です。</p>
+    <p><b>住宅ローン控除。</b>2026〜2030年入居の新築で、年末残高×0.7%を13年間。借入限度額は長期優良・低炭素4,500万円、ZEH水準3,500万円、省エネ基準適合2,000万円（子育て・若者夫婦世帯は5,000万／4,500万／3,000万円）。省エネ基準適合は原則2027年末までの入居が条件。実際の控除は所得税＋住民税（上限9.75万円）の枠までなので、源泉徴収票で枠を確認して「控除できる税額」に入れてください。出典：国土交通省「令和8年度税制改正」。</p>
+    <p><b>金利。</b>指定した年から金利が変わり、残りの期間で返済額を計算し直す簡易計算です。5年ルール・125%ルールは入れていません。実際の条件は金融機関に確認してください。</p>
+    <p><b>控除を月々から差し引く表示。</b>年間の控除額を12で割って毎月の返済から引いた目安です。実際の控除は年末調整・確定申告で年1回戻る形なので、毎月の引き落とし額は減らない点をお客様に必ず添えてください。</p>
+    <p><b>借りられる額。</b>月々の支払額からの逆算は、金利が最後まで変わらず、ボーナス払いなしの前提です。審査金利・返済比率の上限は金融機関や年収帯で違うので、各行の基準を確認して入れてください。実際の審査は勤続年数・健康状態・物件の評価なども見るため、ここでの額は目安です。</p>
+  </div>
+</div></section>
+
+<script>
+{
+const LIM={choki:[4500,5000],zeh:[3500,4500],sho:[2000,3000],none:[0,0]};
+const PERF=[['choki','長期優良・低炭素'],['zeh','ZEH水準省エネ'],['sho','省エネ基準適合'],['none','控除なし']];
+const DEF=()=>({t:'loan',c:{cust:'',age:35,retire:65,kids:true,taxCap:25,budget:'',income:'',sRate:'',sRatio:'',sTerm:'',oth:[{n:'車のローン',v:''}]},
+  p:{loan:4000,rate0:0.9,term:35,riseY:6,rate1:'',ppY:'',ppA:0,ppType:'short',perf:'choki'}});
+const KEY='loancalc-v2';
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S){try{const o=JSON.parse(localStorage.getItem('loancalc-v1'));if(o&&o.p&&o.c){const d=DEF();S={t:'loan',c:Object.assign(d.c,o.c),p:Object.assign(d.p,o.p[o.a||0])};delete S.p.name}}catch(e){}}
+if(!S||!S.p||Array.isArray(S.p)||!S.c)S=DEF();
+if(!Array.isArray(S.c.oth))S.c.oth=[];
+if(S.c.staff==null)S.c.staff='住友林業株式会社 大阪南支店　成田 宏光';
+if(!['loan','rev','scr'].includes(S.t))S.t='loan';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const N=x=>{const v=+x;return isFinite(v)?v:0};
+const man=v=>Math.round(v).toLocaleString('ja-JP')+'万円';
+const man1=v=>(Math.round(v*10)/10).toLocaleString('ja-JP',{minimumFractionDigits:1,maximumFractionDigits:1})+'万円';
+const yen=v=>Math.round(v*1e4).toLocaleString('ja-JP')+'円';
+const pmt=(P,r,n)=>n<=0?P:r===0?P/n:P*r/(1-Math.pow(1+r,-n));
+const nper=(r,pay,b)=>r===0?b/pay:-Math.log(1-b*r/pay)/Math.log(1+r);
+const revPV=(rate,years,m)=>{const r=rate/1200,n=years*12;return r===0?m*n:m*(1-Math.pow(1+r,-n))/r};
+const othM=()=>S.c.oth.reduce((a,o)=>a+N(o.v),0)/1e4;
+const termY=()=>Math.max(1,Math.round(N(S.p.term)));
+const today=()=>new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric'});
+
+function sim(p,c,add){
+  add=add||0;
+  const term=Math.max(1,Math.round(N(p.term))),loan=Math.max(0,N(p.loan));
+  const r0=N(p.rate0)/1200,aft=(p.rate1===''||p.rate1==null)?N(p.rate0):N(p.rate1);
+  const riseY=Math.round(N(p.riseY)),riseM=riseY>1?(riseY-1)*12+1:(riseY===1?1:Infinity);
+  const r1=(aft+add)/1200,L=term+1,pay=Array(L).fill(0),intr=Array(L).fill(0),bal=Array(L).fill(0);
+  let b=loan,r=r0,end=term*12,mp=pmt(loan,r0,end),pay0=mp,payAfter=mp,last=0;
+  const ppM=Math.round(N(p.ppY))*12,ppA=N(p.ppA);
+  if(riseM===1){r=r1;mp=pmt(loan,r1,end);pay0=mp;payAfter=mp}
+  for(let m=1;m<=end&&b>1e-9;m++){
+    if(m===riseM&&m>1&&r1!==r){r=r1;mp=pmt(b,r,end-m+1);payAfter=mp}
+    const it=b*r;let pr=mp-it;if(pr>b||m===end)pr=b;
+    b-=pr;const y=Math.ceil(m/12);pay[y]+=pr+it;intr[y]+=it;last=y;
+    if(ppM>0&&m===ppM&&ppA>0&&b>0){const a=Math.min(ppA,b);b-=a;pay[y]+=a;
+      if(b<=1e-9)end=m;else if(p.ppType==='reduce')mp=pmt(b,r,end-m);else end=m+Math.ceil(nper(r,mp,b)-1e-9)}
+    bal[y]=b;
+  }
+  if(riseM===Infinity||riseM>end)payAfter=pay0;
+  const lim=(LIM[p.perf]||[0,0])[c.kids?1:0],rows=[];let ded=0,allInt=0;
+  for(let y=1;y<=Math.max(1,last);y++){const d=y<=13?Math.min(Math.min(bal[y]||0,lim)*0.007,N(c.taxCap)):0;ded+=d;allInt+=intr[y]||0;
+    rows.push({y,pay:pay[y]||0,int:intr[y]||0,prin:(pay[y]||0)-(intr[y]||0),bal:bal[y]||0,ded:d})}
+  const ra=Math.round(N(c.retire))-Math.round(N(c.age));
+  return {loan,pay0,payAfter,allInt,totalRepay:loan+allInt,ded,rows,payoffY:last,payoffAge:N(c.age)+last,
+    balRetire:ra>=1&&ra<L?(bal[ra]||0):(ra<1?loan:0),riseY,aft};
+}
+function scr(){
+  const c=S.c,p=S.p,inc=N(c.income),sr=N(c.sRate),ra=N(c.sRatio);if(!(inc>0&&sr>0&&ra>0))return null;
+  const ty=termY(),st=(c.sTerm===''||c.sTerm==null)?ty:Math.max(1,Math.round(N(c.sTerm))),oth=othM();
+  const yA=inc*ra/100,mA=yA/12,m=mA-oth,mx=m>0?revPV(sr,st,m):0,act=mx>0?pmt(mx,N(p.rate0)/1200,ty*12):0;
+  const loan=Math.max(0,N(p.loan)),lp=pmt(loan,sr/1200,st*12),cur=(lp+oth)*12/inc*100,curH=lp*12/inc*100;
+  return {inc,sr,ra,ty,st,oth,yA,mA,m,mx,act,loan,cur,curH};
+}
+
+const fld=(s,k,l,u,st,v)=>`<label class="f"><span>${l}</span><span class="iv"><input type="number" inputmode="decimal" id="${s}-${k}" data-s="${s}" data-k="${k}" step="${st}" value="${esc(v)}"><i>${u}</i></span></label>`;
+const sel=(s,k,l,opts,v)=>`<label class="f"><span>${l}</span><select id="${s}-${k}" data-s="${s}" data-k="${k}">${opts.map(([a,b])=>`<option value="${a}"${a===v?' selected':''}>${b}</option>`).join('')}</select></label>`;
+function renderInputs(){
+  const p=S.p,c=S.c,t=S.t;
+  const custF=`<label class="f wide"><span>お客様名</span><span class="iv"><input type="text" id="c-cust" data-s="c" data-k="cust" value="${esc(c.cust)}" placeholder="例：山田"><i>様</i></span></label>`;
+  let h='';
+  if(t==='loan')h=`
+  <div class="sec"><h3>お客様</h3>${custF}${fld('c','age','借入時の年齢','歳',1,c.age)}${fld('c','retire','定年','歳',1,c.retire)}</div>
+  <div class="sec"><h3>借入</h3>
+    ${fld('p','loan','借入額','万円',10,p.loan)}
+    ${fld('p','rate0','当初金利','%',0.01,p.rate0)}${fld('p','term','返済期間','年',1,p.term)}
+    ${fld('p','riseY','金利が変わる年（空欄＝変わらない）','年目',1,p.riseY)}${fld('p','rate1','変わった後の金利（空欄＝同じ）','%',0.01,p.rate1)}</div>
+  <div class="sec"><h3>繰上げ返済</h3>
+    ${fld('p','ppY','繰上げ返済する年（空欄＝なし）','年目',1,p.ppY)}${fld('p','ppA','繰上げ返済額','万円',10,p.ppA)}
+    ${sel('p','ppType','繰上げの方法',[['short','期間短縮'],['reduce','返済額軽減']],p.ppType)}</div>
+  <div class="sec"><h3>住宅ローン控除</h3>
+    ${sel('p','perf','住宅の性能',PERF,p.perf)}${fld('c','taxCap','控除できる税額（年）','万円',1,c.taxCap)}
+    <label class="f"><span>子育て・若者夫婦世帯（上乗せ）</span><input type="checkbox" id="c-kids" data-s="c" data-k="kids"${c.kids?' checked':''}></label>
+    <label class="f"><span>控除を月々の支払いから差し引いて見せる</span><input type="checkbox" id="c-dedM" data-s="c" data-k="dedM"${c.dedM?' checked':''}></label></div>`;
+  else if(t==='rev')h=`
+  <div class="sec"><h3>お客様</h3>${custF}</div>
+  <div class="sec"><h3>月々の支払い</h3>
+    ${fld('c','budget','月々払える額','円',1000,c.budget)}
+    ${fld('p','rate0','金利','%',0.01,p.rate0)}${fld('p','term','返済期間','年',1,p.term)}</div>`;
+  else h=`
+  <div class="sec"><h3>お客様</h3>${custF}</div>
+  <div class="sec"><h3>年収と審査の条件</h3>
+    ${fld('c','income','税込年収','万円',10,c.income)}${fld('c','sRate','審査金利','%',0.01,c.sRate)}${fld('c','sRatio','返済比率の上限','%',1,c.sRatio)}
+    ${fld('c','sTerm','審査の返済期間（空欄＝下と同じ）','年',1,c.sTerm)}</div>
+  <div class="sec"><h3>他の支払い（月々の返済額）</h3>
+    <p class="note">車のローン・カードローン・リボ・奨学金など、返済中のものを入れると返済比率に入ります。</p>
+    <div id="oth"></div>
+    <button class="btn" type="button" id="addo">＋ 支払いを追加</button></div>
+  <div class="sec"><h3>実際に借りる条件</h3>
+    ${fld('p','rate0','実際の金利（当初）','%',0.01,p.rate0)}${fld('p','term','返済期間','年',1,p.term)}${fld('p','loan','今の借入予定額','万円',10,p.loan)}</div>`;
+  $('inputs').innerHTML=h;
+  if(t==='scr')renderOth();
+}
+function renderOth(){
+  const el=$('oth');if(!el)return;
+  el.innerHTML=S.c.oth.length?S.c.oth.map((o,i)=>`<div class="orow"><input type="text" data-oi="${i}" data-of="n" value="${esc(o.n)}" placeholder="例：車のローン" aria-label="支払いの名前"><span class="iv"><input type="number" inputmode="numeric" step="1000" data-oi="${i}" data-of="v" value="${esc(o.v)}" aria-label="月々の返済額"><i>円</i></span><button class="x" type="button" data-od="${i}" aria-label="削除">✕</button></div>`).join(''):`<p class="note">他の支払いはなし</p>`;
+}
+function showTab(){
+  document.querySelectorAll('#tabs .tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.t===S.t)));
+  ['loan','rev','scr'].forEach(t=>{$('o-'+t).hidden=S.t!==t});$('xLoan').hidden=S.t!=='loan';
+}
+
+let R;
+function calc(){
+  const p=S.p,c=S.c,cust=String(c.cust||'').trim();
+  $('custh').innerHTML=cust?`${esc(cust)} 様<small>${today()}</small>`:'';
+  $('ttl').textContent=cust?'住宅ローンのご試算':'住宅ローン計算';
+  document.title=cust?`${cust}様 住宅ローン試算`:'住宅ローン計算';
+  R=sim(p,c);
+  if(S.t==='loan')calcLoan(cust);else if(S.t==='rev')calcRev(cust);else calcScr(cust);
+}
+function calcLoan(cust){
+  const p=S.p,c=S.c,inc=N(c.income),oth=othM(),bur=inc>0?(R.pay0+oth)*12/inc*100:0;
+  const dm=!!c.dedM&&R.ded>0,d1=dm?(R.rows[0]?.ded||0)/12:0,dAvg=dm?R.rows.slice(0,13).reduce((a,r)=>a+r.ded,0)/(Math.min(13,R.rows.length)*12):0;
+  $('kpis').innerHTML=(dm?`<div class="k big"><span>控除後の実質の月々（1年目）</span><b>${yen(R.pay0-d1)}</b><em>返済 ${yen(R.pay0)} − 控除 ${yen(d1)}／13年間の平均 ${yen(R.pay0-dAvg)}</em></div>`:
+   `<div class="k big"><span>毎月の返済</span><b>${yen(R.pay0)}</b><em>${R.payAfter!==R.pay0?R.riseY+'年目から '+yen(R.payAfter):'金利変更なし'}</em></div>`)+`
+   <div class="k"><span>総返済額</span><b>${man(R.totalRepay)}</b><em>借入${man(R.loan)}＋利息${man(R.allInt)}</em></div>
+   <div class="k"><span>ローン控除の合計</span><b>${man(R.ded)}</b><em>控除後の実質 ${man(R.totalRepay-R.ded)}</em></div>
+   <div class="k"><span>${inc>0?'返済比率（実際の金利）':'完済の年齢'}</span><b>${inc>0?bur.toFixed(1)+'%':Math.round(R.payoffAge)+'歳'}</b><em>${inc>0?(oth>0?`他の支払い込み・住宅ローンのみ ${(R.pay0*12/inc*100).toFixed(1)}%`:'当初の返済で計算'):R.payoffY+'年で完済'}</em></div>`;
+  $('mbar').innerHTML=`<span>${esc(cust?cust+'様':'返済額')}</span><span>${dm?'控除後 ':'月々 '}<b>${yen(R.pay0-d1)}</b></span>`;
+  $('sh').textContent=`金利が上がったら（${R.riseY>0?R.riseY+'年目から':'「金利が変わる年」を入れると計算'}）`;
+  const sc=[0,1,2].map(a=>sim(p,c,a));
+  $('st').innerHTML=`<thead><tr><th>シナリオ</th><th>変更後の金利</th><th>変更後の月々</th><th>利息の総額</th><th>総返済額</th></tr></thead><tbody>`+
+   sc.map((r,i)=>`<tr><td>${i?'＋'+i+'%':'入力どおり'}</td><td>${(r.aft+i).toFixed(2)}%</td><td>${yen(r.payAfter)}</td><td>${man(r.allInt)}</td><td>${man(r.totalRepay)}${i?`<br><small style="color:var(--warn)">＋${man(r.totalRepay-sc[0].totalRepay)}</small>`:''}</td></tr>`).join('')+'</tbody>';
+  $('age').innerHTML=`<div><span>完済の年齢</span><b>${Math.round(R.payoffAge)}歳</b></div><div><span>定年（${Math.round(N(c.retire))}歳）時の残高</span><b>${man(R.balRetire)}</b></div><div><span>完済までの年数</span><b>${R.payoffY}年</b></div>`;
+  let w='';const s=scr();
+  if(R.payoffAge>=80)w+=`<p class="warn">完済が80歳以上になります。多くの金融機関の上限を超えるので、期間か年齢の条件を確認してください。</p>`;
+  if(R.balRetire>0.5)w+=`<p class="warn">定年時に${man(R.balRetire)}残ります。退職金での繰上げ返済など、返し方の計画をセットで話しておきたいところです。</p>`;
+  if(s&&s.m>0&&s.cur>s.ra)w+=`<p class="warn">この借入額は、審査金利で計算すると返済比率の上限（${s.ra}%）を超えます（${s.cur.toFixed(1)}%）。</p>`;
+  $('agew').innerHTML=w;
+  const a0=Math.round(N(c.age));
+  $('yt').innerHTML=`<thead><tr><th>年</th><th>年齢</th><th>返済額</th><th>うち元金</th><th>うち利息</th><th>年末残高</th><th>控除</th>${dm?'<th>控除後の月々</th>':''}</tr></thead><tbody>`+
+   R.rows.map(r=>`<tr><td>${r.y}年目</td><td>${a0+r.y-1}</td><td>${man1(r.pay)}</td><td>${man1(r.prin)}</td><td>${man1(r.int)}</td><td>${man(r.bal)}</td><td>${r.ded?'−'+man1(r.ded):'—'}</td>${dm?`<td>${yen((r.pay-r.ded)/12)}</td>`:''}</tr>`).join('')+
+   `<tr class="tot"><td>合計</td><td></td><td>${man(R.totalRepay)}</td><td>${man(R.loan)}</td><td>${man(R.allInt)}</td><td></td><td>−${man(R.ded)}</td>${dm?'<td></td>':''}</tr></tbody>`;
+  draw1();
+}
+function calcRev(cust){
+  const p=S.p,bud=N(S.c.budget)/1e4,ty=termY(),r=N(p.rate0),el=$('o-rev');
+  if(!(bud>0)){el.innerHTML=`<p class="empty">左の「月々払える額」を入れると、借りられる額を出します。</p>`;$('mbar').innerHTML=`<span>支払額から借入額</span><span>月々の額を入力</span>`;return}
+  const a=revPV(r,ty,bud),tot=bud*12*ty;
+  const rates=[0,0.5,1,1.5,2].map(d=>r+d),terms=[...new Set([25,30,35,40,50,ty])].sort((x,y)=>x-y);
+  el.innerHTML=`<div class="kpis"><div class="k big"><span>借りられる額</span><b>約${man(a)}</b><em>月々${yen(bud)}・金利${r.toFixed(2)}%・${ty}年</em></div>
+    <div class="k"><span>総返済額</span><b>${man(tot)}</b><em>うち利息 ${man(tot-a)}</em></div>
+    <div class="k"><span>金利が1%高いと</span><b>約${man(revPV(r+1,ty,bud))}</b><em>差 −${man(a-revPV(r+1,ty,bud))}</em></div></div>
+   <div class="two">
+    <div><h2>金利ごとの借りられる額</h2><div class="scroll"><table><thead><tr><th>金利</th><th>借りられる額</th><th>差</th></tr></thead><tbody>${rates.map((x,i)=>{const v=revPV(x,ty,bud);return `<tr${i?'':' class="cur"'}><td>${x.toFixed(2)}%${i?'':'（入力）'}</td><td>約${man(v)}</td><td>${i?'−'+man(a-v):'—'}</td></tr>`}).join('')}</tbody></table></div></div>
+    <div><h2>期間ごとの借りられる額</h2><div class="scroll"><table><thead><tr><th>返済期間</th><th>借りられる額</th><th>差</th></tr></thead><tbody>${terms.map(n=>{const v=revPV(r,n,bud),d=v-a;return `<tr${n===ty?' class="cur"':''}><td>${n}年${n===ty?'（入力）':''}</td><td>約${man(v)}</td><td>${n===ty?'—':(d>0?'+':'−')+man(Math.abs(d))}</td></tr>`}).join('')}</tbody></table></div></div>
+   </div>
+   <p class="note">金利が最後まで変わらず、ボーナス払いなしの前提です。期間は完済年齢の上限（多くは80歳）にも注意。</p>
+   <div class="row"><button class="btn pri" type="button" data-use="${Math.floor(a/10)*10}">この額（${man(Math.floor(a/10)*10)}）で返済額を見る</button></div>`;
+  $('mbar').innerHTML=`<span>${esc(cust?cust+'様':'支払額から')}</span><span>借入 約<b>${man(a)}</b></span>`;
+}
+function calcScr(cust){
+  const s=scr(),el=$('o-scr');
+  if(!s){el.innerHTML=`<p class="empty">左の「税込年収」「審査金利」「返済比率の上限」を入れると、借入上限を出します。<br>審査金利と返済比率の上限は金融機関や年収帯で違うので、各行の基準を確認して入れてください。</p>`;$('mbar').innerHTML=`<span>審査金利・返済比率</span><span>条件を入力</span>`;return}
+  const oth=S.c.oth.filter(o=>N(o.v)>0);
+  const brk=`<h2>内訳</h2><div class="scroll"><table><tbody>
+    <tr><td>税込年収</td><td>${man(s.inc)}</td></tr>
+    <tr><td>返済比率の上限 ${s.ra}%で、年間の返済上限</td><td>${man1(s.yA)}</td></tr>
+    <tr><td>月あたりの返済上限</td><td>${yen(s.mA)}</td></tr>
+    ${oth.map(o=>`<tr><td class="sub">− ${esc(o.n||'他の支払い')}</td><td>−${Math.round(N(o.v)).toLocaleString('ja-JP')}円</td></tr>`).join('')}
+    <tr class="tot"><td>住宅ローンに使える月額</td><td>${s.m>0?yen(s.m):'なし'}</td></tr>
+    <tr><td>審査金利・期間</td><td>${s.sr.toFixed(2)}%・${s.st}年</td></tr>
+    <tr class="tot"><td>借入上限</td><td>${s.m>0?'約'+man(s.mx):'—'}</td></tr></tbody></table></div>`;
+  if(s.m<=0){el.innerHTML=`<p class="warn" style="font-size:16px">他の支払い（月${yen(s.oth)}）だけで返済比率の上限（${s.ra}%）に達しています。</p>${brk}`;$('mbar').innerHTML=`<span>${esc(cust?cust+'様':'審査')}</span><span>上限超え</span>`;return}
+  const okC=s.cur<=s.ra;
+  el.innerHTML=`<div class="kpis"><div class="k big"><span>借入上限の目安</span><b>約${man(s.mx)}</b><em>審査金利${s.sr.toFixed(2)}%・${s.st}年・返済比率${s.ra}%</em></div>
+    <div class="k"><span>住宅ローンに使える月額</span><b>${yen(s.m)}</b><em>${s.oth>0?`他の支払い 月${yen(s.oth)}を引いた後`:'他の支払いなし'}</em></div>
+    <div class="k"><span>上限まで借りた時の月々</span><b>${yen(s.act)}</b><em>実際の金利${N(S.p.rate0).toFixed(2)}%・${s.ty}年</em></div></div>
+   <div class="two"><div>${brk}</div>
+    <div><h2>今の借入予定額で見ると</h2>
+     <div class="facts"><div><span>借入予定額</span><b>${man(s.loan)}</b></div><div><span>審査上の返済比率</span><b class="${okC?'ok':'ng'}">${s.cur.toFixed(1)}%</b></div><div><span>判定（上限${s.ra}%）</span><b class="${okC?'ok':'ng'}">${okC?'上限内':'上限超え'}</b></div></div>
+     ${s.oth>0?`<p class="note">住宅ローンだけなら ${s.curH.toFixed(1)}%。他の支払いで ${(s.cur-s.curH).toFixed(1)}%分使っています。</p>`:''}
+     ${okC?`<p class="note">上限まであと 約${man(s.mx-s.loan)}。</p>`:`<p class="warn">上限を 約${man(s.loan-s.mx)} 超えています。他の支払いの完済、期間の延長、借入額の見直しなどを検討。</p>`}
+    </div></div>
+   <div class="row"><button class="btn pri" type="button" data-use="${Math.floor(s.mx/10)*10}">上限額（${man(Math.floor(s.mx/10)*10)}）で返済額を見る</button></div>`;
+  $('mbar').innerHTML=`<span>${esc(cust?cust+'様':'審査')}</span><span>上限 約<b>${man(s.mx)}</b></span>`;
+}
+
+function step(max,n){if(max<=0)return 1;const raw=max/n,p=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+const f1=$('fig1');
+function draw1(){if(!R)return;const W=f1.clientWidth,Hh=f1.clientHeight;if(W)f1.innerHTML=chartSvg(W,Hh)}
+function chartSvg(W,Hh){
+  const rows=R.rows,n=Math.max(1,rows.length),m={l:46,r:10,t:30,b:24};
+  const top=Math.max(1,...rows.map(r=>r.pay)),bot=Math.max(0,...rows.map(r=>r.ded));
+  const st=step(top+bot,5),yMax=Math.ceil(top/st)*st,yMin=bot>0?-Math.ceil(bot/st)*st:0;
+  const ih=Hh-m.t-m.b,iw=W-m.l-m.r,Y=v=>m.t+(yMax-v)/(yMax-yMin)*ih,bw=iw/n,w=Math.max(1,bw*0.72);
+  let s='';
+  for(let v=yMin;v<=yMax+1e-9;v+=st){const y=Y(v);s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${y}" y2="${y}" stroke="var(--rule)" ${v===0?'stroke-width="1.5" style="stroke:var(--ink)"':''}/><text x="${m.l-6}" y="${y+4}" text-anchor="end">${Math.round(v).toLocaleString()}</text>`}
+  s+=`<text x="${m.l-6}" y="${m.t-14}" text-anchor="end">万円</text>`;
+  const ev=W<520?10:5;
+  rows.forEach((r,i)=>{const x=m.l+i*bw+(bw-w)/2;let acc=0;
+    for(const [v,c] of [[r.prin,'--loan'],[r.int,'--intr']]){if(v<=0)continue;const y1=Y(acc+v),y0=Y(acc);s+=`<rect x="${x}" y="${y1}" width="${w}" height="${Math.max(0,y0-y1)}" fill="var(${c})"/>`;acc+=v}
+    if(r.ded>0)s+=`<rect x="${x}" y="${Y(0)}" width="${w}" height="${Y(-r.ded)-Y(0)}" fill="var(--ded)"/>`;
+    if(r.y===1||r.y%ev===0)s+=`<text x="${x+w/2}" y="${Hh-6}" text-anchor="middle">${r.y}年</text>`});
+  const r1=rows[0];if(r1&&r1.pay>0)s+=`<text x="${W-m.r}" y="${m.t-14}" text-anchor="end" class="hi">1年目の返済のうち利息 ${Math.round(r1.int/r1.pay*100)}%（${man1(r1.int)}）</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${Hh}" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="年ごとの返済額（元金と利息）の積み上げ棒グラフ">${s}</svg>`;
+}
+new ResizeObserver(()=>draw1()).observe(f1);
+
+document.addEventListener('input',e=>{const t=e.target;
+  if(t.dataset.k){const o=t.dataset.s==='c'?S.c:S.p;o[t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?'':+t.value):t.value;calc();save();return}
+  if(t.dataset.oi!=null){const it=S.c.oth[+t.dataset.oi];if(!it)return;it[t.dataset.of]=t.type==='number'?(t.value===''?'':+t.value):t.value;calc();save()}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b||b.dataset.t===S.t)return;S.t=b.dataset.t;showTab();renderInputs();calc();save()});
+$('inputs').addEventListener('click',e=>{
+  const d=e.target.closest('[data-od]');if(d){S.c.oth.splice(+d.dataset.od,1);renderOth();calc();save();return}
+  if(e.target.id==='addo'){S.c.oth.push({n:'',v:''});renderOth();calc();save();const ins=document.querySelectorAll('#oth input[type=text]');ins[ins.length-1]?.focus()}});
+document.querySelector('.out').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const v=+b.dataset.use;if(!(v>0))return;
+  S.p.loan=v;S.t='loan';showTab();renderInputs();calc();save();window.scrollTo({top:0,behavior:'smooth'})});
+let armed=0;
+$('reset').addEventListener('click',e=>{if(!armed){armed=1;e.target.textContent='もう一度押すと初期値に戻ります';setTimeout(()=>{armed=0;e.target.textContent='初期値に戻す'},4000);return}
+  armed=0;e.target.textContent='初期値に戻す';const t=S.t;S=DEF();S.t=t;showTab();renderInputs();calc();save()});
+$('copy').addEventListener('click',async()=>{
+  const NL=String.fromCharCode(10),cust=String(S.c.cust||'').trim(),p=S.p,ty=termY(),out=[`${cust?cust+'様 ':''}住宅ローン試算（${today()}）`,''];
+  if(S.t==='loan'){out.push(`借入額 ${man(R.loan)}／金利 ${N(p.rate0).toFixed(2)}%・${ty}年`,`毎月の返済 ${yen(R.pay0)}${R.payAfter!==R.pay0?`（${R.riseY}年目から ${yen(R.payAfter)}）`:''}`,...(S.c.dedM&&R.ded>0?[`控除後の実質の月々（1年目） ${yen(R.pay0-(R.rows[0]?.ded||0)/12)}`]:[]),`総返済額 ${man(R.totalRepay)}（うち利息 ${man(R.allInt)}）`,`ローン控除 −${man(R.ded)}（控除後の実質 ${man(R.totalRepay-R.ded)}）`,`完済 ${Math.round(R.payoffAge)}歳`)}
+  else if(S.t==='rev'){const bud=N(S.c.budget)/1e4;if(bud>0){const a=revPV(N(p.rate0),ty,bud);out.push(`月々 ${yen(bud)}・金利 ${N(p.rate0).toFixed(2)}%・${ty}年`,`借りられる額 約${man(a)}`,`金利が1%高いと 約${man(revPV(N(p.rate0)+1,ty,bud))}`)}}
+  else{const s=scr();if(s&&s.m>0)out.push(`年収 ${man(s.inc)}・審査金利 ${s.sr.toFixed(2)}%・返済比率 ${s.ra}%・${s.st}年`,...(s.oth>0?[`他の支払い 月${yen(s.oth)}`]:[]),`住宅ローンに使える月額 ${yen(s.m)}`,`借入上限の目安 約${man(s.mx)}`,`上限まで借りた時の月々 ${yen(s.act)}（実際の金利 ${N(p.rate0).toFixed(2)}%）`)}
+  out.push('','※試算の目安です。金利・審査条件は金融機関にご確認ください。');
+  try{await navigator.clipboard.writeText(out.join(NL));$('msg').textContent='コピーしました'}catch(err){$('msg').textContent='コピーできませんでした（ブラウザの制限）'}
+  setTimeout(()=>$('msg').textContent='',3000)});
+
+// ---- PDF
+const HEX={bg:'#ffffff',ink:'#151515',mute:'#5c5c5c',rule:'#d8d8d8',soft:'#f5f5f3',loan:'#1f4e9c',intr:'#a9bde0',ded:'#2b7849',warn:'#a3271f'};
+const toPrint=svg=>svg.replace(/var\(--(\w+)\)/g,(m,k)=>HEX[k]||'#151515').replace(/(<svg[^>]*>)/,`$1<style>text{font:12px "Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic UI","Meiryo",system-ui,sans-serif;fill:#5c5c5c;paint-order:stroke;stroke:#fff;stroke-width:4px}.hi{fill:#151515;font-weight:700}</style>`);
+$('c-staff').value=S.c.staff;$('c-staff').addEventListener('input',e=>{S.c.staff=e.target.value;save()});
+let DL;const getDL=async()=>{if(DL)return DL;try{DL=await window.claude?.use?.('downloads')}catch(e){DL=null}return DL};
+setTimeout(()=>{getDL()},0);
+const loadJs=src=>new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=res;s.onerror=()=>rej(new Error('ライブラリを読み込めませんでした'));document.head.appendChild(s)});
+async function libs(){
+  if(!window.html2canvas)await loadJs('lib/html2canvas.min.js');
+  if(!window.jspdf)await loadJs('lib/jspdf.umd.min.js');
+}
+function repNotes(t){
+  let h=`<p><b>この試算について。</b>入力した条件にもとづく概算で、実際のお支払い額やお借入れできる額を約束するものではありません。お借入れの条件は金融機関の審査・最新の商品内容によります。</p>`;
+  if(t==='loan')h+=`<p><b>住宅ローン控除。</b>2026〜2030年入居の新築住宅は、年末のローン残高×0.7%を最長13年間控除。借入限度額は長期優良・低炭素住宅4,500万円、ZEH水準省エネ住宅3,500万円、省エネ基準適合住宅2,000万円（子育て・若者夫婦世帯は5,000万／4,500万／3,000万円）。実際の控除額は所得税・住民税（住民税からは年9.75万円まで）の額で決まります。出典：国土交通省「令和8年度税制改正」。</p>
+  <p><b>金利。</b>指定した年から金利が変わり、残りの期間で返済額を計算し直す簡易計算です。変動金利は将来の金利によって返済額が変わります。</p>
+  ${S.c.dedM?`<p><b>控除後の月々。</b>年間の控除額を12で割って毎月の返済から引いた目安です。控除は確定申告・年末調整で年に一度戻る形のため、毎月の引き落とし額は減りません。</p>`:''}`;
+  else h+=`<p><b>借りられる額。</b>金利が最後まで変わらず、ボーナス払いなしの前提で逆算しています。${t==='scr'?'審査金利・返済比率の上限は金融機関によって異なります。実際の審査では勤続年数・健康状態・物件の評価なども確認されます。':''}</p>`;
+  return h;
+}
+function buildReport(){
+  const t=S.t,cust=String(S.c.cust||'').trim(),ds=today(),W=702,p=S.p;
+  const total=t==='loan'?2:1;
+  const ft=n=>`<div class="ft"><span>住宅ローンのご試算　${ds}　※概算の試算です。金利・税制・審査条件は変わることがあります。</span><span>${n} / ${total}</span></div>`;
+  const hd=`<div class="hd"><div>${cust?`<div class="cu">${esc(cust)} 様</div>`:''}<h1>住宅ローンのご試算</h1></div><div class="r">${ds}<br>${esc(S.c.staff)}</div></div>`;
+  const strip=html=>{const d=document.createElement('div');d.innerHTML=html;d.querySelectorAll('.row,button').forEach(x=>x.remove());return d.innerHTML};
+  let body='';
+  if(t==='loan'){
+    const pf=(PERF.find(x=>x[0]===p.perf)||['',''])[1];
+    const cond=`<table class="cond"><tbody>
+      <tr><td>借入額</td><td>${man(R.loan)}</td><td>返済期間</td><td>${termY()}年</td></tr>
+      <tr><td>当初金利</td><td>${N(p.rate0).toFixed(2)}%</td><td>金利の変更</td><td>${R.aft!==N(p.rate0)&&R.riseY>0?`${R.riseY}年目から ${R.aft.toFixed(2)}%`:'なし'}</td></tr>
+      <tr><td>繰上げ返済</td><td>${N(p.ppY)>0&&N(p.ppA)>0?`${N(p.ppY)}年目に${man(N(p.ppA))}（${p.ppType==='reduce'?'返済額軽減':'期間短縮'}）`:'なし'}</td><td>住宅の性能（ローン控除）</td><td>${pf}</td></tr>
+      <tr><td>借入時の年齢</td><td>${N(S.c.age)}歳</td><td>控除できる税額（年）</td><td>${man(N(S.c.taxCap))}${S.c.kids?'（子育て・若者夫婦世帯）':''}</td></tr></tbody></table>`;
+    body=`<div class="pg">${hd}<h2 style="margin-top:0">試算の条件</h2>${cond}
+      <h2>試算の結果</h2><div class="kpis">${$('kpis').innerHTML}</div>
+      <h2>年ごとの返済</h2><p class="lg"><i style="background:${HEX.loan}"></i>元金<i style="background:${HEX.intr}"></i>利息<i style="background:${HEX.ded}"></i>ローン控除</p>${toPrint(chartSvg(W,250))}
+      <h2>${esc($('sh').textContent)}</h2>${$('st').outerHTML.replace(' id="st"','')}
+      <h2>年齢と完済</h2><div class="facts">${$('age').innerHTML}</div>${ft(1)}</div>
+     <div class="pg pg2"><h2 style="margin-top:0">年ごとの返済表</h2>${$('yt').outerHTML.replace(' id="yt"','')}
+      <h2>計算の前提と注意</h2><div class="nt">${repNotes(t)}</div>${ft(2)}</div>`;
+  }else{
+    const title=t==='rev'?'月々のお支払い額から見たお借入れ額':'年収と審査条件から見たお借入れ上限';
+    body=`<div class="pg">${hd}<h2 style="margin-top:0">${title}</h2>${strip($('o-'+t).innerHTML)}
+      <h2>計算の前提と注意</h2><div class="nt">${repNotes(t)}</div>${ft(1)}</div>`;
+  }
+  const div=document.createElement('div');div.className='rep';div.setAttribute('aria-hidden','true');div.innerHTML=body;
+  document.body.appendChild(div);return div;
+}
+function offer(blob,fn){
+  const box=$('pact'),msg=$('pmsg');box.innerHTML='';box.hidden=false;msg.textContent='PDFができました';
+  const file=new File([blob],fn,{type:'application/pdf'});
+  let canShare=false;try{canShare=!!(navigator.canShare&&navigator.canShare({files:[file]}))}catch(e){}
+  if(canShare){const b=document.createElement('button');b.className='btn pri';b.type='button';b.textContent='共有する（LINE・メール・ファイルに保存）';
+    b.onclick=async()=>{try{await navigator.share({files:[file],title:fn})}catch(e){if(e&&e.name!=='AbortError')msg.textContent='共有できませんでした'}};box.appendChild(b)}
+  const d=document.createElement('button');d.className='btn'+(canShare?'':' pri');d.type='button';d.textContent='ダウンロード';
+  d.onclick=()=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);msg.textContent='ダウンロードしました'};
+  box.appendChild(d);
+  const n=document.createElement('span');n.className='note';n.textContent=fn;box.appendChild(n);
+}
+let busy=false;
+$('pdf').addEventListener('click',async()=>{
+  if(busy)return;const msg=$('pmsg'),btn=$('pdf');
+  if(S.t==='rev'&&!(N(S.c.budget)>0)||S.t==='scr'&&!scr()){msg.textContent='先に条件を入れてください';return}
+  const dl=await getDL();
+  if(!dl&&window.claude){msg.textContent='この画面ではPDFを保存できません（共有リンクで開いた場合など）。HTMLファイル版か、claude.aiで開いて保存してください。';return}
+  busy=true;btn.disabled=true;$('pact').hidden=true;msg.textContent='PDFを作っています…';let rep;
+  try{
+    await libs();rep=buildReport();
+    const pdf=new window.jspdf.jsPDF({unit:'mm',format:'a4',orientation:'portrait'});
+    const pgs=rep.querySelectorAll('.pg');
+    for(let i=0;i<pgs.length;i++){
+      const cv=await window.html2canvas(pgs[i],{scale:2,backgroundColor:'#ffffff',logging:false});
+      if(i)pdf.addPage();pdf.addImage(cv.toDataURL('image/jpeg',0.92),'JPEG',0,0,210,297)}
+    const d=new Date(),ymd=`${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+    const nm=String(S.c.cust||'').trim().replace(/[^\p{L}\p{N} ._-]/gu,'');
+    const kind={loan:'住宅ローン試算',rev:'借入可能額',scr:'借入上限'}[S.t];
+    const FN=`${nm?nm+'様_':''}${kind}_${ymd}.pdf`;
+    if(!dl){offer(pdf.output('blob'),FN);return}
+    msg.textContent='保存の確認を待っています…';
+    await dl.save({filename:FN,data:pdf.output('blob')});
+    msg.textContent='PDFを保存しました';
+  }catch(e){const c=e&&e.code;
+    msg.textContent=c==='declined'?'保存をやめました':c==='rate_limited'?'ほかの保存確認が開いています。少し待ってからもう一度押してください':c==='host_unavailable'?'このアプリでは保存できません。ブラウザかパソコンで開いてください':'PDFを作れませんでした：'+((e&&e.message)||'不明なエラー');
+  }finally{rep&&rep.remove();busy=false;btn.disabled=false}
+});
+
+// ---- アプリ化
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+let bip=null;
+if(!standalone){const ios=/iPhone|iPad|iPod/.test(navigator.userAgent),el=$('inst');
+  if(ios){el.textContent='ホーム画面に追加するとアプリとして使えます（Safariの共有ボタン →「ホーム画面に追加」）';el.hidden=false}
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();bip=e;el.innerHTML='';const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='アプリとしてホーム画面に追加';
+    b.onclick=async()=>{bip.prompt();try{await bip.userChoice}catch(_){}bip=null;el.hidden=true};el.appendChild(b);el.hidden=false})}
+if('serviceWorker' in navigator)addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})});
+
+showTab();renderInputs();calc();
+}
+</script>
+
+</body></html>
