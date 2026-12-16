@@ -1,5 +1,5 @@
 // 住宅ローン計算 オフライン用。中身を更新したら V の番号を上げる。
-const V = 'loan-calc-v1';
+const V = 'loan-calc-v2';
 const ASSETS = ['./', 'index.html', 'manifest.webmanifest', 'lib/html2canvas.min.js', 'lib/jspdf.umd.min.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(V).then(c => c.addAll(ASSETS))); self.skipWaiting(); });
