@@ -125,6 +125,8 @@ summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px}
 .rep .nt p{margin:0 0 5px;break-inside:avoid}
 .rep .pg2 th,.rep .pg2 td{padding:1px 6px;line-height:1.4;font-size:10px}
 .rep .cond td:nth-child(odd){text-align:left;color:#555;white-space:normal}
+.rep .pb>.sec2:first-child>h2,.rep .pb>h2:first-child{margin-top:0}
+.rep table.yt th,.rep table.yt td{padding:1px 6px;line-height:1.4;font-size:10px}
 .rep .ft{position:absolute;left:46px;right:46px;bottom:18px;font-size:9px;color:#666;display:flex;justify-content:space-between;border-top:1px solid #dcdcdc;padding-top:5px}
 .mbar{display:none}
 @media(max-width:759px){.mbar{display:flex;position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--ink);color:var(--bg);font-size:14px;gap:10px;justify-content:space-between;padding:8px max(4vw,16px)}.mbar b{font-size:16px}body::before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background:var(--ink);z-index:6}.tab{padding:10px 12px;font-size:14px}}
@@ -191,7 +193,7 @@ summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px}
     <div class="row"><label class="f wide" style="flex:1 1 22em"><span>担当</span><input type="text" id="c-staff"></label></div>
     <div class="row"><button class="btn pri" id="pdf" type="button">今のタブの試算をPDFにする（A4）</button><span class="msg" id="pmsg" role="status"></span></div>
     <div class="row" id="pact" hidden></div>
-    <p class="note">お客様名・日付・担当を入れて、いま開いているタブの結果をまとめます。「返済額」は2枚（試算と年ごとの返済表）、ほかのタブは1枚です。</p>
+    <p class="note">お客様名・日付・担当を入れて、いま開いているタブの結果をまとめます。入りきらない分は自動で次のページに送ります。</p>
   </div>
   <div class="row">
     <button class="btn" id="copy" type="button">結果をテキストでコピー</button>
@@ -506,33 +508,51 @@ function repNotes(t){
 }
 function buildReport(){
   const t=S.t,cust=String(S.c.cust||'').trim(),ds=today(),W=702,p=S.p;
-  const total=t==='loan'?2:1;
-  const ft=n=>`<div class="ft"><span>住宅ローンのご試算　${ds}　※概算の試算です。金利・税制・審査条件は変わることがあります。</span><span>${n} / ${total}</span></div>`;
   const hd=`<div class="hd"><div>${cust?`<div class="cu">${esc(cust)} 様</div>`:''}<h1>住宅ローンのご試算</h1></div><div class="r">${ds}<br>${esc(S.c.staff)}</div></div>`;
   const strip=html=>{const d=document.createElement('div');d.innerHTML=html;d.querySelectorAll('.row,button').forEach(x=>x.remove());return d.innerHTML};
-  let body='';
+  const sec=(h,body)=>`<div class="sec2"><h2>${h}</h2>${body}</div>`;
+  const B=[hd];
   if(t==='loan'){
     const pf=(PERF.find(x=>x[0]===p.perf)||['',''])[1];
-    const cond=`<table class="cond"><tbody>
+    B.push(sec('試算の条件',`<table class="cond"><tbody>
       <tr><td>借入額</td><td>${man(R.loan)}</td><td>返済期間</td><td>${termY()}年</td></tr>
       <tr><td>ボーナス払い</td><td>${R.B>0?man(R.B):'なし'}</td><td>ボーナス月の加算</td><td>${R.B>0?'＋'+yen(R.bonus0)+'（年2回）':'—'}</td></tr>
       <tr><td>当初金利</td><td>${N(p.rate0).toFixed(2)}%</td><td>金利の変更</td><td>${R.aft!==N(p.rate0)&&R.riseY>0?`${R.riseY}年目から ${R.aft.toFixed(2)}%`:'なし'}</td></tr>
       <tr><td>繰上げ返済</td><td>${R.pps.length?R.pps.map(q=>`${q.m/12}年目 ${man(q.a)}（${q.t==='reduce'?'軽減':'短縮'}）`).join('<br>'):'なし'}</td><td>住宅の性能（ローン控除）</td><td>${pf}</td></tr>
-      <tr><td>借入時の年齢</td><td>${N(S.c.age)}歳</td><td>控除できる税額（年）</td><td>${man(N(S.c.taxCap))}${S.c.kids?'（子育て・若者夫婦世帯）':''}</td></tr></tbody></table>`;
-    body=`<div class="pg">${hd}<h2 style="margin-top:0">試算の条件</h2>${cond}
-      <h2>試算の結果</h2><div class="kpis">${$('kpis').innerHTML}</div>
-      <h2>年ごとの返済</h2><p class="lg"><i style="background:${HEX.loan}"></i>元金<i style="background:${HEX.intr}"></i>利息<i style="background:${HEX.ded}"></i>ローン控除</p>${toPrint(chartSvg(W,250))}
-      <h2>${esc($('sh').textContent)}</h2>${$('st').outerHTML.replace(' id="st"','')}
-      <h2>年齢と完済</h2><div class="facts">${$('age').innerHTML}</div>${ft(1)}</div>
-     <div class="pg pg2">${(()=>{const d=ppCmpData(p,S.c);return d?`<h2 style="margin-top:0">繰上げ返済：期間短縮と返済額軽減</h2><p style="margin:0 0 4px">${esc(ppCmpNote(d))}</p><table>${ppCmpTable(d)}</table><h2>年ごとの返済表</h2>`:'<h2 style="margin-top:0">年ごとの返済表</h2>'})()}${$('yt').outerHTML.replace(' id="yt"','')}
-      <h2>計算の前提と注意</h2><div class="nt">${repNotes(t)}</div>${ft(2)}</div>`;
+      <tr><td>借入時の年齢</td><td>${N(S.c.age)}歳</td><td>控除できる税額（年）</td><td>${man(N(S.c.taxCap))}${S.c.kids?'（子育て・若者夫婦世帯）':''}</td></tr></tbody></table>`));
+    B.push(sec('試算の結果',`<div class="kpis">${$('kpis').innerHTML}</div>`));
+    B.push(sec('年ごとの返済',`<p class="lg"><i style="background:${HEX.loan}"></i>元金<i style="background:${HEX.intr}"></i>利息<i style="background:${HEX.ded}"></i>ローン控除</p>${toPrint(chartSvg(W,240))}`));
+    B.push(sec(esc($('sh').textContent),$('st').outerHTML.replace(' id="st"','')));
+    B.push(sec('年齢と完済',`<div class="facts">${$('age').innerHTML}</div>`));
+    const d=ppCmpData(p,S.c);
+    if(d)B.push(sec('繰上げ返済：期間短縮と返済額軽減',`<p style="margin:0 0 4px">${esc(ppCmpNote(d))}</p><table>${ppCmpTable(d)}</table>`));
+    B.push('<h2 class="kw">年ごとの返済表</h2>');
+    B.push($('yt').outerHTML.replace(' id="yt"',' class="split yt"'));
   }else{
     const title=t==='rev'?'月々のお支払い額から見たお借入れ額':'年収と審査条件から見たお借入れ上限';
-    body=`<div class="pg">${hd}<h2 style="margin-top:0">${title}</h2>${strip($('o-'+t).innerHTML)}
-      <h2>計算の前提と注意</h2><div class="nt">${repNotes(t)}</div>${ft(1)}</div>`;
+    B.push(`<h2 class="kw">${title}</h2>`);
+    const tmp=document.createElement('div');tmp.innerHTML=strip($('o-'+t).innerHTML);
+    [...tmp.children].forEach(c=>B.push(c.outerHTML));
   }
-  const div=document.createElement('div');div.className='rep';div.setAttribute('aria-hidden','true');div.innerHTML=body;
-  document.body.appendChild(div);return div;
+  B.push(sec('計算の前提と注意',`<div class="nt">${repNotes(t)}</div>`));
+  // 自動でページ分け（はみ出したら次のページへ。大きい表は行の途中で分ける）
+  const div=document.createElement('div');div.className='rep';div.setAttribute('aria-hidden','true');document.body.appendChild(div);
+  const LIM=1123-44-40-28,pages=[];
+  const newPage=()=>{const pg=document.createElement('div');pg.className='pg';pg.innerHTML='<div class="pb"></div>';div.appendChild(pg);pages.push(pg);return pg.firstChild};
+  let pb=newPage();const over=()=>pb.scrollHeight>LIM;
+  const mk=h=>{const x=document.createElement('div');x.innerHTML=h.trim();return x.firstElementChild};
+  for(const h of B){const el=mk(h);pb.appendChild(el);if(!over())continue;
+    if(el.matches('table.split')){
+      const rows=[...el.tBodies[0].rows];el.tBodies[0].innerHTML='';
+      let cur=el;
+      for(const r of rows){cur.tBodies[0].appendChild(r);
+        if(over()){r.remove();
+          if(!cur.tBodies[0].rows.length){cur.remove();const prev=pb.lastElementChild;pb=newPage();if(prev&&prev.matches('.kw'))pb.appendChild(prev)}
+          else pb=newPage();
+          const nt=el.cloneNode(false);if(el.tHead)nt.appendChild(el.tHead.cloneNode(true));nt.appendChild(document.createElement('tbody'));pb.appendChild(nt);cur=nt;cur.tBodies[0].appendChild(r)}}
+    }else{el.remove();const prev=pb.lastElementChild,kw=prev&&prev.matches('.kw');if(kw)prev.remove();pb=newPage();if(kw)pb.appendChild(prev);pb.appendChild(el)}}
+  pages.forEach((pg,i)=>pg.insertAdjacentHTML('beforeend',`<div class="ft"><span>住宅ローンのご試算　${ds}　※概算の試算です。金利・税制・審査条件は変わることがあります。</span><span>${i+1} / ${pages.length}</span></div>`));
+  return div;
 }
 function offer(blob,fn){
   const box=$('pact'),msg=$('pmsg');box.innerHTML='';box.hidden=false;msg.textContent='PDFができました';
