@@ -75,6 +75,12 @@ td.sub{padding-left:22px;color:var(--mute)}
 .ng{color:var(--warn);font-weight:700}
 .two{display:grid;gap:28px}
 @media(min-width:900px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pph,.ppr{display:grid;grid-template-columns:6.2em 7em minmax(0,1fr) 32px;gap:6px;align-items:center;padding:3px 0}
+.pph{font-size:12px;color:var(--mute);padding:0}
+.ppr .iv i{width:auto}
+.ppr input[data-pf=y]{width:3.8em;padding:6px 6px}
+.ppr input[data-pf=a]{width:4.4em;padding:6px 6px}
+.ppr select{min-width:0;width:100%;font-size:14px;padding:6px 4px}
 .orow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;align-items:center;padding:3px 0}
 .x{font:inherit;border:none;background:none;color:var(--mute);cursor:pointer;width:36px;height:36px;border-radius:5px}
 .x:hover{background:var(--soft);color:var(--warn)}
@@ -167,6 +173,13 @@ summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px}
     <div id="agew"></div>
   </div>
 </div></section>
+<section class="band bt" id="ppsec" hidden><div class="in">
+  <div class="bh"><h2 id="pph2">繰上げ返済：期間短縮と返済額軽減の比べ方</h2>
+    <label class="f wide" style="font-size:14px"><span>金利の想定</span><select id="c-ppCmp" data-s="c" data-k="ppCmp"><option value="0">入力どおり</option><option value="1">さらに＋1%</option><option value="2">さらに＋2%</option></select></label></div>
+  <p class="note" id="ppnote"></p>
+  <div class="scroll"><table id="ppt"></table></div>
+  <p class="note">同じ年・同じ金額の繰上げ返済を、全部「期間短縮」にした場合と全部「返済額軽減」にした場合を並べています。月々は毎月払いの分（ボーナス払いは別）。金利の想定は「金利が変わる年」から適用します。</p>
+</div></section>
 <section class="band bt" style="padding-bottom:0"><div class="in">
   <details><summary>年ごとの返済表</summary><div class="scroll"><table id="yt"></table></div></details>
 </div></section>
@@ -200,13 +213,15 @@ summary{cursor:pointer;font-weight:700;font-size:16px;min-height:36px}
 const LIM={choki:[4500,5000],zeh:[3500,4500],sho:[2000,3000],none:[0,0]};
 const PERF=[['choki','長期優良・低炭素'],['zeh','ZEH水準省エネ'],['sho','省エネ基準適合'],['none','控除なし']];
 const DEF=()=>({t:'loan',c:{cust:'',age:35,retire:65,kids:true,taxCap:25,budget:'',income:'',sRate:'',sRatio:'',sTerm:'',oth:[{n:'車のローン',v:''}]},
-  p:{loan:4000,rate0:0.9,term:35,riseY:6,rate1:'',ppY:'',ppA:0,ppType:'short',perf:'choki'}});
+  p:{loan:4000,rate0:0.9,term:35,riseY:6,rate1:'',pp:[{y:'',a:'',t:'reduce'}],perf:'choki'}});
 const KEY='loancalc-v2';
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S){try{const o=JSON.parse(localStorage.getItem('loancalc-v1'));if(o&&o.p&&o.c){const d=DEF();S={t:'loan',c:Object.assign(d.c,o.c),p:Object.assign(d.p,o.p[o.a||0])};delete S.p.name}}catch(e){}}
 if(!S||!S.p||Array.isArray(S.p)||!S.c)S=DEF();
 if(!Array.isArray(S.c.oth))S.c.oth=[];
+if(!Array.isArray(S.p.pp)){S.p.pp=[{y:S.p.ppY??'',a:+S.p.ppA>0?S.p.ppA:'',t:S.p.ppType||'reduce'}];delete S.p.ppY;delete S.p.ppA;delete S.p.ppType}
+if(S.c.ppCmp==null)S.c.ppCmp='0';
 if(S.c.staff==null)S.c.staff='住友林業株式会社 大阪南支店　成田 宏光';
 if(!['loan','rev','scr'].includes(S.t))S.t='loan';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -224,21 +239,22 @@ const othM=()=>S.c.oth.reduce((a,o)=>a+N(o.v),0)/1e4;
 const termY=()=>Math.max(1,Math.round(N(S.p.term)));
 const today=()=>new Date().toLocaleDateString('ja-JP',{year:'numeric',month:'long',day:'numeric'});
 
-function sim(p,c,add){
+function sim(p,c,add,ovr){
   add=add||0;
   const term=Math.max(1,Math.round(N(p.term))),loan=Math.max(0,N(p.loan)),B=Math.min(Math.max(0,N(p.bonus)),loan),ML=loan-B;
   const r0=N(p.rate0)/1200,aft=(p.rate1===''||p.rate1==null)?N(p.rate0):N(p.rate1);
   const riseY=Math.round(N(p.riseY)),riseM=riseY>1?(riseY-1)*12+1:(riseY===1?1:Infinity);
-  const r1=(aft+add)/1200,L=term+1,pay=Array(L).fill(0),intr=Array(L).fill(0),bal=Array(L).fill(0),balB=Array(L).fill(0);
+  const r1=(aft+add)/1200,L=term+1,pay=Array(L).fill(0),intr=Array(L).fill(0),bal=Array(L).fill(0),balB=Array(L).fill(0),ppY=Array(L).fill(0);
   let b=ML,r=r0,end=term*12,mp=pmt(ML,r0,end),pay0=mp,payAfter=mp,last=0;
-  const ppM=Math.round(N(p.ppY))*12,ppA=N(p.ppA);
+  const pps=ovr==='none'?[]:(p.pp||[]).map(x=>({m:Math.round(N(x.y))*12,a:N(x.a),t:ovr||x.t})).filter(x=>x.m>0&&x.a>0),mpY=Array(L+1).fill(0);
   if(riseM===1){r=r1;mp=pmt(ML,r1,end);pay0=mp;payAfter=mp}
   for(let m=1;m<=end&&b>1e-9;m++){
     if(m===riseM&&m>1&&r1!==r){r=r1;mp=pmt(b,r,end-m+1);payAfter=mp}
+    if(m%12===1)mpY[Math.ceil(m/12)]=mp;
     const it=b*r;let pr=mp-it;if(pr>b||m===end)pr=b;
     b-=pr;const y=Math.ceil(m/12);pay[y]+=pr+it;intr[y]+=it;last=y;
-    if(ppM>0&&m===ppM&&ppA>0&&b>0){const a=Math.min(ppA,b);b-=a;pay[y]+=a;
-      if(b<=1e-9)end=m;else if(p.ppType==='reduce')mp=pmt(b,r,end-m);else end=m+Math.ceil(nper(r,mp,b)-1e-9)}
+    for(const q of pps)if(m===q.m&&b>1e-9){const a=Math.min(q.a,b);b-=a;pay[y]+=a;ppY[y]=(ppY[y]||0)+a;
+      if(b<=1e-9)end=m;else if(q.t==='reduce')mp=pmt(b,r,end-m);else end=m+Math.ceil(nper(r,mp,b)-1e-9)}
     bal[y]=b;
   }
   if(riseM===Infinity||riseM>end)payAfter=pay0;
@@ -250,9 +266,9 @@ function sim(p,c,add){
   for(let y=1;y<L;y++)bal[y]=(bal[y]||0)+(balB[y]||0);
   const lim=(LIM[p.perf]||[0,0])[c.kids?1:0],rows=[];let ded=0,allInt=0;
   for(let y=1;y<=Math.max(1,last);y++){const d=y<=13?Math.min(Math.min(bal[y]||0,lim)*0.007,N(c.taxCap)):0;ded+=d;allInt+=intr[y]||0;
-    rows.push({y,pay:pay[y]||0,int:intr[y]||0,prin:(pay[y]||0)-(intr[y]||0),bal:bal[y]||0,ded:d})}
+    rows.push({y,pp:ppY[y]||0,pay:pay[y]||0,int:intr[y]||0,prin:(pay[y]||0)-(intr[y]||0),bal:bal[y]||0,ded:d})}
   const ra=Math.round(N(c.retire))-Math.round(N(c.age));
-  return {loan,B,bonus0:B>0?bonus0:0,bonusAfter:B>0?bonusAfter:0,pay0,payAfter,allInt,totalRepay:loan+allInt,ded,rows,payoffY:last,payoffAge:N(c.age)+last,
+  return {mpY,pps,loan,B,bonus0:B>0?bonus0:0,bonusAfter:B>0?bonusAfter:0,pay0,payAfter,allInt,totalRepay:loan+allInt,ded,rows,payoffY:last,payoffAge:N(c.age)+last,
     balRetire:ra>=1&&ra<L?(bal[ra]||0):(ra<1?loan:0),riseY,aft};
 }
 function scr(){
@@ -279,8 +295,8 @@ function renderInputs(){
     ${fld('p','bonus','ボーナス払いにする額（空欄・0＝なし）','万円',10,p.bonus)}
     <p class="note" id="bnote"></p></div>
   <div class="sec"><h3>繰上げ返済</h3>
-    ${fld('p','ppY','繰上げ返済する年（空欄＝なし）','年目',1,p.ppY)}${fld('p','ppA','繰上げ返済額','万円',10,p.ppA)}
-    ${sel('p','ppType','繰上げの方法',[['short','期間短縮'],['reduce','返済額軽減']],p.ppType)}</div>
+    <div id="ppl"></div>
+    <button class="btn" type="button" id="addp">＋ 繰上げ返済を追加</button></div>
   <div class="sec"><h3>住宅ローン控除</h3>
     ${sel('p','perf','住宅の性能',PERF,p.perf)}${fld('c','taxCap','控除できる税額（年）','万円',1,c.taxCap)}
     <label class="f"><span>子育て・若者夫婦世帯（上乗せ）</span><input type="checkbox" id="c-kids" data-s="c" data-k="kids"${c.kids?' checked':''}></label>
@@ -303,6 +319,11 @@ function renderInputs(){
     ${fld('p','rate0','実際の金利（当初）','%',0.01,p.rate0)}${fld('p','term','返済期間','年',1,p.term)}${fld('p','loan','今の借入予定額','万円',10,p.loan)}</div>`;
   $('inputs').innerHTML=h;
   if(t==='scr')renderOth();
+  if(t==='loan')renderPP();
+}
+function renderPP(){
+  const el=$('ppl');if(!el)return;
+  el.innerHTML=S.p.pp.length?`<div class="pph"><span>何年目</span><span>金額</span><span>方法</span><span></span></div>`+S.p.pp.map((q,i)=>`<div class="ppr"><span class="iv"><input type="number" inputmode="numeric" step="1" data-pi="${i}" data-pf="y" value="${esc(q.y)}" aria-label="${i+1}回目の繰上げ返済の年"><i>年目</i></span><span class="iv"><input type="number" inputmode="decimal" step="10" data-pi="${i}" data-pf="a" value="${esc(q.a)}" aria-label="${i+1}回目の繰上げ返済額"><i>万円</i></span><select data-pi="${i}" data-pf="t" aria-label="${i+1}回目の繰上げの方法"><option value="reduce"${q.t==='reduce'?' selected':''}>返済額軽減</option><option value="short"${q.t==='short'?' selected':''}>期間短縮</option></select><button class="x" type="button" data-pd="${i}" aria-label="削除">✕</button></div>`).join(''):`<p class="note">繰上げ返済はなし</p>`;
 }
 function renderOth(){
   const el=$('oth');if(!el)return;
@@ -344,11 +365,35 @@ function calcLoan(cust){
   if(R.balRetire>0.5)w+=`<p class="warn">定年時に${man(R.balRetire)}残ります。退職金での繰上げ返済など、返し方の計画をセットで話しておきたいところです。</p>`;
   if(s&&s.m>0&&s.cur>s.ra)w+=`<p class="warn">この借入額は、審査金利で計算すると返済比率の上限（${s.ra}%）を超えます（${s.cur.toFixed(1)}%）。</p>`;
   $('agew').innerHTML=w;
+  renderPPCmp(p,c);
   const a0=Math.round(N(c.age));
   $('yt').innerHTML=`<thead><tr><th>年</th><th>年齢</th><th>返済額</th><th>うち元金</th><th>うち利息</th><th>年末残高</th><th>控除</th>${dm?'<th>控除後の月々</th>':''}</tr></thead><tbody>`+
-   R.rows.map(r=>`<tr><td>${r.y}年目</td><td>${a0+r.y-1}</td><td>${man1(r.pay)}</td><td>${man1(r.prin)}</td><td>${man1(r.int)}</td><td>${man(r.bal)}</td><td>${r.ded?'−'+man1(r.ded):'—'}</td>${dm?`<td>${yen((r.pay-r.ded)/12)}</td>`:''}</tr>`).join('')+
+   R.rows.map(r=>`<tr><td>${r.y}年目${r.pp?`<br><small>繰上げ ${man(r.pp)}</small>`:''}</td><td>${a0+r.y-1}</td><td>${man1(r.pay)}</td><td>${man1(r.prin)}</td><td>${man1(r.int)}</td><td>${man(r.bal)}</td><td>${r.ded?'−'+man1(r.ded):'—'}</td>${dm?`<td>${yen((r.pay-r.ded)/12)}</td>`:''}</tr>`).join('')+
    `<tr class="tot"><td>合計</td><td></td><td>${man(R.totalRepay)}</td><td>${man(R.loan)}</td><td>${man(R.allInt)}</td><td></td><td>−${man(R.ded)}</td>${dm?'<td></td>':''}</tr></tbody>`;
   draw1();
+}
+function ppCmpData(p,c){
+  const add=N(c.ppCmp),base=sim(p,c,add);if(!base.pps.length)return null;
+  const yrs=[...new Set(base.pps.map(q=>q.m/12))].filter(y=>y<N(p.term)).sort((a,b)=>a-b);
+  const sc=[['繰上げなし',sim(p,c,add,'none')],['全部「期間短縮」',sim(p,c,add,'short')],['全部「返済額軽減」',sim(p,c,add,'reduce')]];
+  const mixed=base.pps.some(q=>q.t==='short')&&base.pps.some(q=>q.t==='reduce');if(mixed)sc.push(['入力どおり（混在）',base]);
+  return {add,yrs,sc};
+}
+function ppCmpTable(d){
+  const rateTxt=d.add?`（${d.yrs.length?'':''}金利 さらに＋${d.add}%）`:'';
+  return `<thead><tr><th>やり方</th>${d.yrs.map(y=>`<th>${y+1}年目からの月々</th>`).join('')}<th>完済</th><th>利息の総額</th><th>総返済額</th></tr></thead><tbody>`+
+   d.sc.map(([l,r])=>`<tr><td>${l}</td>${d.yrs.map(y=>`<td>${(r.mpY[y+1]||0)>0?yen(r.mpY[y+1]):'完済'}</td>`).join('')}<td>${r.payoffY}年</td><td>${man(r.allInt)}</td><td>${man(r.totalRepay)}</td></tr>`).join('')+'</tbody>';
+}
+function ppCmpNote(d){
+  const n=d.sc[0][1],s=d.sc[1][1],r=d.sc[2][1];let y=null,dm=0;
+  for(const v of d.yrs){const a=s.mpY[v+1]||0,c=r.mpY[v+1]||0;if(a>0&&c>0&&a-c>dm){dm=a-c;y=v}}
+  if(y==null){const v=d.yrs[0];if(v==null)return '';y=v;dm=Math.max(0,(s.mpY[y+1]||0)-(r.mpY[y+1]||0))}
+  const di=r.allInt-s.allInt,dy=r.payoffY-s.payoffY,nm=n.mpY[y+1]||0,rm=r.mpY[y+1]||0;
+  return (d.add?`金利がさらに＋${d.add}%上がった想定で、`:'')+`返済額軽減なら${y+1}年目からの月々は${yen(rm)}${nm>0?`（繰上げなしなら${yen(nm)}）`:''}で、期間短縮より${yen(dm)}軽くなります。期間短縮は利息が${man(Math.max(0,di))}少なく、${dy>0?dy+'年早く':'同じ年に'}終わります。`;
+}
+function renderPPCmp(p,c){
+  const sec=$('ppsec');if(!sec)return;const d=ppCmpData(p,c);sec.hidden=!d;if(!d)return;
+  $('c-ppCmp').value=String(c.ppCmp||'0');$('ppt').innerHTML=ppCmpTable(d);$('ppnote').textContent=ppCmpNote(d);
 }
 function calcRev(cust){
   const p=S.p,bud=N(S.c.budget)/1e4,bb=N(S.c.bBudget)/1e4,ty=termY(),r=N(p.rate0),el=$('o-rev');
@@ -417,9 +462,12 @@ new ResizeObserver(()=>draw1()).observe(f1);
 
 document.addEventListener('input',e=>{const t=e.target;
   if(t.dataset.k){const o=t.dataset.s==='c'?S.c:S.p;o[t.dataset.k]=t.type==='checkbox'?t.checked:t.type==='number'?(t.value===''?'':+t.value):t.value;calc();save();return}
+  if(t.dataset.pi!=null){const q=S.p.pp[+t.dataset.pi];if(!q)return;q[t.dataset.pf]=t.type==='number'?(t.value===''?'':+t.value):t.value;calc();save();return}
   if(t.dataset.oi!=null){const it=S.c.oth[+t.dataset.oi];if(!it)return;it[t.dataset.of]=t.type==='number'?(t.value===''?'':+t.value):t.value;calc();save()}});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('.tab');if(!b||b.dataset.t===S.t)return;S.t=b.dataset.t;showTab();renderInputs();calc();save()});
 $('inputs').addEventListener('click',e=>{
+  const pd=e.target.closest('[data-pd]');if(pd){S.p.pp.splice(+pd.dataset.pd,1);renderPP();calc();save();return}
+  if(e.target.id==='addp'){if(S.p.pp.length>=8)return;const last=S.p.pp[S.p.pp.length-1];S.p.pp.push({y:last&&N(last.y)>0?N(last.y)+10:10,a:last&&N(last.a)>0?last.a:'',t:last?last.t:'reduce'});renderPP();calc();save();const ins=document.querySelectorAll('#ppl input[data-pf=a]');ins[ins.length-1]?.focus();return}
   const d=e.target.closest('[data-od]');if(d){S.c.oth.splice(+d.dataset.od,1);renderOth();calc();save();return}
   if(e.target.id==='addo'){S.c.oth.push({n:'',v:''});renderOth();calc();save();const ins=document.querySelectorAll('#oth input[type=text]');ins[ins.length-1]?.focus()}});
 document.querySelector('.out').addEventListener('click',e=>{const b=e.target.closest('[data-use]');if(!b)return;const v=+b.dataset.use;if(!(v>0))return;
@@ -429,7 +477,7 @@ $('reset').addEventListener('click',e=>{if(!armed){armed=1;e.target.textContent=
   armed=0;e.target.textContent='初期値に戻す';const t=S.t;S=DEF();S.t=t;showTab();renderInputs();calc();save()});
 $('copy').addEventListener('click',async()=>{
   const NL=String.fromCharCode(10),cust=String(S.c.cust||'').trim(),p=S.p,ty=termY(),out=[`${cust?cust+'様 ':''}住宅ローン試算（${today()}）`,''];
-  if(S.t==='loan'){out.push(`借入額 ${man(R.loan)}／金利 ${N(p.rate0).toFixed(2)}%・${ty}年`,`毎月の返済 ${yen(R.pay0)}${R.payAfter!==R.pay0?`（${R.riseY}年目から ${yen(R.payAfter)}）`:''}`,...(R.B>0?[`ボーナス月の加算（年2回） ＋${yen(R.bonus0)}（ボーナス払い ${man(R.B)}）`]:[]),...(S.c.dedM&&R.ded>0?[`控除後の実質の月々（1年目） ${yen(R.pay0-(R.rows[0]?.ded||0)/12)}`]:[]),`総返済額 ${man(R.totalRepay)}（うち利息 ${man(R.allInt)}）`,`ローン控除 −${man(R.ded)}（控除後の実質 ${man(R.totalRepay-R.ded)}）`,`完済 ${Math.round(R.payoffAge)}歳`)}
+  if(S.t==='loan'){out.push(`借入額 ${man(R.loan)}／金利 ${N(p.rate0).toFixed(2)}%・${ty}年`,`毎月の返済 ${yen(R.pay0)}${R.payAfter!==R.pay0?`（${R.riseY}年目から ${yen(R.payAfter)}）`:''}`,...(R.B>0?[`ボーナス月の加算（年2回） ＋${yen(R.bonus0)}（ボーナス払い ${man(R.B)}）`]:[]),...(S.c.dedM&&R.ded>0?[`控除後の実質の月々（1年目） ${yen(R.pay0-(R.rows[0]?.ded||0)/12)}`]:[]),...(R.pps.length?[`繰上げ返済 ${R.pps.map(q=>`${q.m/12}年目${man(q.a)}（${q.t==='reduce'?'返済額軽減':'期間短縮'}）`).join('・')}`]:[]),`総返済額 ${man(R.totalRepay)}（うち利息 ${man(R.allInt)}）`,`ローン控除 −${man(R.ded)}（控除後の実質 ${man(R.totalRepay-R.ded)}）`,`完済 ${Math.round(R.payoffAge)}歳`)}
   else if(S.t==='rev'){const bud=N(S.c.budget)/1e4;if(bud>0){const a=revPV(N(p.rate0),ty,bud);const bb=N(S.c.bBudget)/1e4,pv=(x)=>revPV(x,ty,bud)+(bb>0?revPVb(x,ty,bb):0);out.push(`月々 ${yen(bud)}${bb>0?`＋ボーナス月 ${yen(bb)}（年2回）`:''}・金利 ${N(p.rate0).toFixed(2)}%・${ty}年`,`借りられる額 約${man(pv(N(p.rate0)))}`,`金利が1%高いと 約${man(pv(N(p.rate0)+1))}`)}}
   else{const s=scr();if(s&&s.m>0)out.push(`年収 ${man(s.inc)}・審査金利 ${s.sr.toFixed(2)}%・返済比率 ${s.ra}%・${s.st}年`,...(s.oth>0?[`他の支払い 月${yen(s.oth)}`]:[]),`住宅ローンに使える月額 ${yen(s.m)}`,`借入上限の目安 約${man(s.mx)}`,`上限まで借りた時の月々 ${yen(s.act)}（実際の金利 ${N(p.rate0).toFixed(2)}%）`)}
   out.push('','※試算の目安です。金利・審査条件は金融機関にご確認ください。');
@@ -469,14 +517,14 @@ function buildReport(){
       <tr><td>借入額</td><td>${man(R.loan)}</td><td>返済期間</td><td>${termY()}年</td></tr>
       <tr><td>ボーナス払い</td><td>${R.B>0?man(R.B):'なし'}</td><td>ボーナス月の加算</td><td>${R.B>0?'＋'+yen(R.bonus0)+'（年2回）':'—'}</td></tr>
       <tr><td>当初金利</td><td>${N(p.rate0).toFixed(2)}%</td><td>金利の変更</td><td>${R.aft!==N(p.rate0)&&R.riseY>0?`${R.riseY}年目から ${R.aft.toFixed(2)}%`:'なし'}</td></tr>
-      <tr><td>繰上げ返済</td><td>${N(p.ppY)>0&&N(p.ppA)>0?`${N(p.ppY)}年目に${man(N(p.ppA))}（${p.ppType==='reduce'?'返済額軽減':'期間短縮'}）`:'なし'}</td><td>住宅の性能（ローン控除）</td><td>${pf}</td></tr>
+      <tr><td>繰上げ返済</td><td>${R.pps.length?R.pps.map(q=>`${q.m/12}年目 ${man(q.a)}（${q.t==='reduce'?'軽減':'短縮'}）`).join('<br>'):'なし'}</td><td>住宅の性能（ローン控除）</td><td>${pf}</td></tr>
       <tr><td>借入時の年齢</td><td>${N(S.c.age)}歳</td><td>控除できる税額（年）</td><td>${man(N(S.c.taxCap))}${S.c.kids?'（子育て・若者夫婦世帯）':''}</td></tr></tbody></table>`;
     body=`<div class="pg">${hd}<h2 style="margin-top:0">試算の条件</h2>${cond}
       <h2>試算の結果</h2><div class="kpis">${$('kpis').innerHTML}</div>
       <h2>年ごとの返済</h2><p class="lg"><i style="background:${HEX.loan}"></i>元金<i style="background:${HEX.intr}"></i>利息<i style="background:${HEX.ded}"></i>ローン控除</p>${toPrint(chartSvg(W,250))}
       <h2>${esc($('sh').textContent)}</h2>${$('st').outerHTML.replace(' id="st"','')}
       <h2>年齢と完済</h2><div class="facts">${$('age').innerHTML}</div>${ft(1)}</div>
-     <div class="pg pg2"><h2 style="margin-top:0">年ごとの返済表</h2>${$('yt').outerHTML.replace(' id="yt"','')}
+     <div class="pg pg2">${(()=>{const d=ppCmpData(p,S.c);return d?`<h2 style="margin-top:0">繰上げ返済：期間短縮と返済額軽減</h2><p style="margin:0 0 4px">${esc(ppCmpNote(d))}</p><table>${ppCmpTable(d)}</table><h2>年ごとの返済表</h2>`:'<h2 style="margin-top:0">年ごとの返済表</h2>'})()}${$('yt').outerHTML.replace(' id="yt"','')}
       <h2>計算の前提と注意</h2><div class="nt">${repNotes(t)}</div>${ft(2)}</div>`;
   }else{
     const title=t==='rev'?'月々のお支払い額から見たお借入れ額':'年収と審査条件から見たお借入れ上限';
